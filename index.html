@@ -367,7 +367,8 @@ let L={armed:false,locked:null,out:[],song:0,teams:DEF_TEAMS,v:0};
    Inside Claude: the artifact room. Hosted anywhere else: PeerJS, and the TV tab is the hub. */
 const INCLAUDE=!!(window.claude&&window.claude.use);
 const QS=new URLSearchParams(location.search);
-const isClient=()=>location.hash==="#buzz"||location.hash==="#judge";
+let JUDGE=location.hash==="#judge";try{if(location.hash==="#tv")sessionStorage.removeItem("tinsel-judge");if(JUDGE)sessionStorage.setItem("tinsel-judge","1");else if(sessionStorage.getItem("tinsel-judge")==="1"&&location.hash!=="#buzz")JUDGE=true}catch(e){}
+const isClient=()=>JUDGE||location.hash==="#buzz";
 function roomCode(){
   let c=(QS.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
   if(c){try{localStorage.setItem("tinsel-room",c)}catch(e){}return c}
@@ -662,6 +663,7 @@ function pushB(quiet){B.v=Date.now();saveB();if(broom){try{broom.emit("scores",B
 function takeB(d){
   const c=d&&typeof d==="object"?cleanB(d):null;if(!c||c.v<=(B.v||0))return;
   if(c.tEnd!==B.tEnd&&c.tEnd)beeped=false;B=c;saveB();
+  if(!JUDGE){const qz=isQuiz(B.events[B.i])&&B.ph==="play";if(qz&&location.hash!=="#quiz"){syncQuizTeams();location.hash="#quiz";return}if(!qz&&location.hash==="#quiz"){location.hash="#show";return}}
   const a=document.activeElement;if(a&&a.closest&&a.closest("#stage input,#stage textarea,#menu input,#menu textarea"))return;
   editing=false;renderShow();renderMenuForm();
 }
@@ -697,7 +699,7 @@ function renderShow(){
     const wf=wifi();
     h=`<div class="intro${wf?" jn":""}">${wf?`<div class="qrs"><figure><div id="qrw" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">1 · Wi-Fi</span>${esc(wf.s)}</figcaption></figure><figure><div id="qr" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">2 · The game</span>Join and pick a team</figcaption></figure></div>`:`<div id="qr" class="qr"></div>`}<div><p class="lab">Before the quiz · one phone per team</p><h1 class="big">Grab a phone and join</h1><ol class="rules">${wf?`<li>Scan the Wi-Fi code to get online.</li><li>Scan the game code, or type the link below.</li>`:`<li>Scan the code, or type the link below.</li>`}<li>Pick your team.</li><li>Keep the screen on. That phone is your buzzer.</li></ol>${INCLAUDE?"":`<p class="lab" style="margin-top:24px">Room code</p><p class="champ" style="margin-top:4px;font-size:clamp(44px,5.5vw,96px)">${esc(roomCode())}</p>`}<p class="joinurl">${esc(joinURL().replace(/^https?:\/\//,""))}</p><p class="lab" id="jcount" style="margin-top:16px"></p><div class="acts"><button class="btn pri xl" data-act="quiz">Everyone's in · open the quiz →</button><button class="btn gh" data-act="rules">Back</button></div></div></div>`;
   }else if(B.ph==="play"){
-    h=isQuiz(e)?`<p class="lab">Event ${pad(B.i+1)} · in progress</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">The quiz is running on the quiz screen.</p><div class="acts"><button class="btn pri xl" data-act="pick">Quiz done · who won? →</button><button class="btn xl" data-act="quiz">Back to the quiz</button></div>`
+    h=isQuiz(e)?`<p class="lab">Event ${pad(B.i+1)} · in progress</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">The quiz is running on the quiz screen.</p><div class="acts"><button class="btn pri xl" data-act="pick">Quiz done · who won? →</button>${JUDGE?`<p class="lab" style="margin-left:8px">The quiz runs on the TV laptop</p>`:`<button class="btn xl" data-act="quiz">Back to the quiz</button>`}</div>`
     :e.t===0?`<p class="lab">Event ${pad(B.i+1)} · ${kind(e)} · no timer</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">${esc(e.r[e.r.length-1]||"First to finish wins.")}</p><p class="lab" style="margin-top:32px">Timer</p><div class="row" style="margin-top:8px">${[0,30,60,90,120].map(x=>`<button class="chip" data-act="tlen" data-s="${x}" aria-pressed="${e.t===x}">${x?x+"s":"Off"}</button>`).join("")}</div><div class="acts"><button class="btn pri xl" data-act="pick">Who won? →</button><button class="btn gh" data-act="rules">Rules</button></div>`
     :`<div class="play"><div class="tdial"><svg viewBox="0 0 300 300" aria-hidden="true"><g>${ticks()}</g><circle id="tarc" cx="150" cy="150" r="128" fill="none" stroke="var(--dsp)" stroke-width="2" transform="rotate(-90 150 150)" stroke-dasharray="804.2" stroke-dashoffset="804.2"/></svg><b id="tnum">${pad(e.t)}</b></div><div><p class="lab">Event ${pad(B.i+1)} · ${kind(e)} · <span id="tlab">[Ready]</span></p><h1 class="big">${esc(e.n)}</h1><p class="lab" style="margin-top:32px">Timer</p><div class="row" style="margin-top:8px;align-items:center">${B.tEnd?`<button class="btn" data-act="tstop">Stop</button>`:`<button class="btn" data-act="tgo">${B.tLeft?"Resume":"Start"}</button>`}<button class="btn" data-act="treset">Restart</button><span style="width:16px"></span>${[0,30,60,90,120].map(x=>`<button class="chip" data-act="tlen" data-s="${x}" aria-pressed="${e.t===x}">${x?x+"s":"Off"}</button>`).join("")}</div><div class="acts"><button class="btn pri xl" data-act="pick">Who won? →</button><button class="btn gh" data-act="rules">Rules</button></div></div></div>`;
   }else if(B.ph==="bracket"&&B.br){
@@ -751,7 +753,7 @@ function act(a,ds){
   else if(a==="play")setPh("play",{tEnd:0,tLeft:0});
   else if(a==="join")setPh("join");
   else if(a==="rules")setPh("intro");
-  else if(a==="quiz"){syncQuizTeams();Object.assign(B,{ph:"play",tEnd:0});pushB(true);location.hash="#quiz"}
+  else if(a==="quiz"){if(JUDGE){Object.assign(B,{ph:"play",tEnd:0});pushB();return}syncQuizTeams();Object.assign(B,{ph:"play",tEnd:0});pushB(true);location.hash="#quiz"}
   else if(a==="brk"){if(!B.br||B.br.i!==B.i){B.br=null;setPh("bracket",{tEnd:0,tLeft:0});runDraw()}else setPh("bracket")}
   else if(a==="draw")runDraw();
   else if(a==="bw"){const m=+ds.m,t=+ds.t,br=B.br;br.w[m]=br.w[m]===t?-1:t;if(br.m.length===2&&m<2&&br.w[2]>=0&&br.w[2]!==br.w[0]&&br.w[2]!==br.w[1])br.w[2]=-1;pushB()}
@@ -808,7 +810,8 @@ function bootShow(judge,won){
 /* ================= ROUTES ================= */
 const booted={};
 function route(){
-  const h=location.hash;
+  let h=location.hash;
+  if(JUDGE&&h!=="#buzz"&&h!=="#judge"){history.replaceState(null,"","#judge");h="#judge"}
   ["host","player","show"].forEach(id=>$(id).hidden=true);
   if(h!=="#quiz"&&h!=="#teams"){$("spotwrap").hidden=true;try{spotPause()}catch(e){}}else if(booted.h)$("spotwrap").hidden=false;
   if(h==="#buzz"){document.title="Tinsel Games · Buzzer";$("player").hidden=false;if(!booted.p){booted.p=1;bootPlayer()}}
