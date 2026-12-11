@@ -612,8 +612,10 @@ function bootPlayer(){
   (getRoom()).then(r=>{
     room=r;if(!r){$("pconn").textContent="[Can't connect · ask the host]";return}
     $("pconn").textContent="[Connecting…]";r.on("_status",x=>{$("pconn").textContent=x==="on"?"[Connected]":"[Reconnecting…]"});
+    const setNames=b=>{if(!b||!Array.isArray(b.teams)||b.teams.length<2)return;const t=b.teams.slice(0,6).map(x=>String(x).slice(0,40));if(t.join("\n")!==L.teams.join("\n")){L={...L,teams:t};renderPlayer()}};
     r.on("state",setLive);
-    r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});for(const p of arr){const s=p&&(p.presence||p.state||p);if(s&&s.L)setLive(s.L)}});
+    r.on("scores",setNames);
+    r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});for(const p of arr){const s=p&&(p.presence||p.state||p);if(s&&s.L)setLive(s.L);if(s&&s.B)setNames(s.B)}});
     if(me!=null)r.presence({role:"player",team:me});
   }).catch(()=>{$("pconn").textContent="[Can't connect · ask the host]"});
 }
@@ -662,7 +664,7 @@ const totalsB=()=>B.teams.map((_,t)=>B.events.reduce((s,e)=>s+(evPts(e)[t]||0),0
 const rankOf=(tot,t)=>1+tot.filter(v=>v>tot[t]).length;
 const winnersOf=e=>(B.res[e.n]||[]).map((v,t)=>v>0?t:-1).filter(t=>t>=0);
 function quizTotals(){const q=quizState();if(!q||!Array.isArray(q.songs)||!q.marks)return null;return B.teams.map((_,t)=>q.songs.reduce((s,_,i)=>{const m=q.marks[i]&&q.marks[i][t];return s+(m&&m.t?1:0)+(m&&m.a?1:0)},0))}
-function syncQuizTeams(){try{const q=quizState()||{songs:DEF_SONGS,marks:{},rev:[],cur:0};q.teams=B.teams.slice(0,4);localStorage.setItem(KEY,JSON.stringify(q))}catch(e){}}
+function syncQuizTeams(){try{const q=quizState()||{songs:DEF_SONGS,marks:{},rev:[],cur:0};q.teams=B.teams.slice(0,4);localStorage.setItem(KEY,JSON.stringify(q))}catch(e){}try{if(booted.h&&B.teams.length===S.teams.length&&B.teams.join("\n")!==S.teams.join("\n")){S.teams=B.teams.slice();save();broadcast();render();renderSetup()}}catch(e){}}
 function pushB(quiet){B.v=Date.now();saveB();if(broom){try{broom.emit("scores",B)}catch(e){}try{broom.presence({role:"board",B})}catch(e){}}if(!quiet)renderShow()}
 function takeB(d){
   const c=d&&typeof d==="object"?cleanB(d):null;if(!c||c.v<=(B.v||0))return;
@@ -801,7 +803,7 @@ function bootShow(judge,won){
   B=(d&&cleanB(d))||defB();
   renderShow();renderMenuForm();
   $("stage").addEventListener("click",ev=>{const b=ev.target.closest("[data-act]");if(b&&!b.disabled)act(b.dataset.act,b.dataset)});
-  $("stage").addEventListener("change",ev=>{const i=ev.target.closest("input[data-tn]");if(!i)return;const t=+i.dataset.tn;B.teams[t]=i.value.trim()||B.teams[t];pushB(true)});
+  $("stage").addEventListener("change",ev=>{const i=ev.target.closest("input[data-tn]");if(!i)return;const t=+i.dataset.tn;B.teams[t]=i.value.trim()||B.teams[t];pushB(true);syncQuizTeams()});
   $("shmenu").addEventListener("click",()=>{const o=$("menu").hidden;$("menu").hidden=!o;$("shmenu").setAttribute("aria-expanded",o);$("shmenu").textContent=o?"Close menu":"Menu";if(o){renderMenuForm();$("jlink").textContent=judgeURL().replace(/^https?:\/\//,"");const q=$("jqr");q.innerHTML="";if(!JUDGE)drawQR(q,judgeURL(),360);else q.hidden=true;$("menu").scrollIntoView({behavior:"smooth"})}});
   $("mjump").addEventListener("click",ev=>{const b=ev.target.closest("[data-j]");if(!b)return;const j=b.dataset.j;if(j==="-1")setPh("teams");else if(j==="f")setPh("final",{champ:-1});else setPh("intro",{i:+j,last:[]})});
   $("msave").addEventListener("click",()=>{
