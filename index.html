@@ -812,8 +812,12 @@ function bootShow(judge,won){
   {const w=wifi();if(w){$("wssid").value=w.s;$("wpass").value=w.p}}
   $("wsave").addEventListener("click",()=>{const sd=$("wssid").value.trim();if(!sd){$("wmsg").textContent="[Add the Wi-Fi name]";return}try{localStorage.setItem(WKEY,JSON.stringify({s:sd,p:$("wpass").value}))}catch(e){}$("wmsg").textContent="[Saved · shows on the join screen]";if(B.ph==="join")renderShow()});
   $("wclear").addEventListener("click",()=>{try{localStorage.removeItem(WKEY)}catch(e){}$("wssid").value="";$("wpass").value="";$("wmsg").textContent="[Removed]";if(B.ph==="join")renderShow()});
-  $("mreset").addEventListener("click",()=>{const b=$("mreset");if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Click again to start over";setTimeout(()=>{b.dataset.s="";b.textContent="Start over"},3000);return}
-    b.dataset.s="";b.textContent="Start over";B.res={};setPh("teams",{i:0,pk:[],last:[],tEnd:0,champ:-1});$("mmsg").textContent="[All results cleared]"});
+  $("mreset").addEventListener("click",()=>{const b=$("mreset");if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Click again · clears all scores and quiz marks";setTimeout(()=>{b.dataset.s="";b.textContent="Start over"},3000);return}
+    b.dataset.s="";b.textContent="Start over";
+    try{const q=quizState();if(q){q.marks={};q.rev=[];q.cur=0;localStorage.setItem(KEY,JSON.stringify(q))}}catch(e){}
+    S.marks={};S.rev=[];S.cur=0;L={...L,armed:false,locked:null,out:[]};try{stopClock();spotPause()}catch(e){}
+    if(booted.h){save();broadcast();render()}
+    B.res={};B.br=null;setPh("teams",{i:0,pk:[],last:[],tEnd:0,tLeft:0,mus:0,champ:-1});$("mmsg").textContent="[All results cleared]"});
   document.addEventListener("keydown",e=>{if($("show").hidden||e.target.closest("input,textarea,summary,button,a"))return;if(e.key==="m"||e.key==="M")$("shmenu").click();else if(e.key===" "||e.key==="ArrowRight"||e.key==="PageDown"){const b=$("stage").querySelector(".btn.pri:not(:disabled)");if(b){e.preventDefault();b.click()}}});
   setInterval(updTimer,200);
   if(won&&isQuiz(B.events[B.i])&&(B.ph==="play"||B.ph==="intro"))act("pick");
