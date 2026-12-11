@@ -437,7 +437,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const mark=(i,t)=>(S.marks[i]&&S.marks[i][t])||{t:false,a:false};
 const totals=()=>S.teams.map((_,t)=>S.songs.reduce((n,_,i)=>{const m=mark(i,t);return n+(m.t?1:0)+(m.a?1:0)},0));
 
-function judgeInfo(){const s=S.songs[S.cur]||["",""];return {n:S.cur+1,tot:S.songs.length,ti:String(s[0]),ar:String(s[1]),lk:L.locked,armed:!!L.armed,rev:S.rev.includes(S.cur),m:L.locked!=null?mark(S.cur,L.locked):null,teams:S.teams,v:Date.now()}}
+let spotBlocked=false;
+function judgeInfo(){const s=S.songs[S.cur]||["",""];return {n:S.cur+1,tot:S.songs.length,ti:String(s[0]),ar:String(s[1]),lk:L.locked,armed:!!L.armed,rev:S.rev.includes(S.cur),ms:S.teams.map((_,t)=>mark(S.cur,t)),sc:totals(),nt:spotBlocked,teams:S.teams,v:Date.now()}}
 function sendJudge(){try{room&&room.emitJudge("qinfo",judgeInfo())}catch(e){}}
 function broadcast(){
   L={...L,song:S.cur,teams:S.teams,v:Date.now()};
@@ -513,7 +514,7 @@ function spotLoad(play){
 }
 const spotPause=()=>{pendingPlay=false;if(!spotReady||!wasPlaying)return;ourPause=true;try{spot.pause()}catch(e){}};
 const spotResume=()=>{try{spotReady&&spot.resume()}catch(e){}};
-function onPlaying(){if(S.rev.includes(S.cur))return;if(L.locked==null&&!L.armed){L.armed=true;L.out=[];broadcast();runClock(true);render()}}
+function onPlaying(){if(spotBlocked){spotBlocked=false;sendJudge()}if(S.rev.includes(S.cur))return;if(L.locked==null&&!L.armed){L.armed=true;L.out=[];broadcast();runClock(true);render()}}
 function onStopped(){if(ourPause){ourPause=false;return}if(L.armed){L.armed=false;stopClock();broadcast();render()}}
 window.onSpotifyIframeApiReady=api=>{
   const first=curUri()||"spotify:track:0bYg9bo50gSsH3LtXe2SQn";
@@ -540,10 +541,10 @@ function runClock(fresh=true){
   timer=requestAnimationFrame(tick);
 }
 
-function startSong(){
+function startSong(remote){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
   if(L.armed||L.locked!=null){L.armed=false;L.locked=null;stopClock();spotPause();$("arc").setAttribute("stroke-dashoffset",C);broadcast();render();return}
-  if(spotReady&&curUri()){spotLoad(true);$("status").textContent="Starting the song…";setTimeout(()=>{if(!wasPlaying&&!L.armed&&L.locked==null){$("spotmsg").textContent="[Press ▶ once in the player]";$("spothelp").hidden=false;$("spotwrap").classList.add("show")}},3500);return}
+  if(spotReady&&curUri()){spotLoad(true);$("status").textContent="Starting the song…";setTimeout(()=>{if(!wasPlaying&&!L.armed&&L.locked==null){if(remote){spotBlocked=true;$("spotmsg").textContent="[Click anywhere on this laptop once]";$("status").textContent="Click anywhere on the laptop once, then start the song again.";sendJudge()}else{$("spotmsg").textContent="[Press ▶ once in the player]";$("spothelp").hidden=false;$("spotwrap").classList.add("show")}}},3500);return}
   L.armed=true;L.locked=null;L.out=[];broadcast();runClock(true);render();
 }
 function reopen(){if(L.locked==null)return;L.out=[...L.out,L.locked];L.locked=null;L.armed=L.out.length<S.teams.length;tEnd=performance.now()+(pausedLeft||DUR);broadcast();if(L.armed){spotResume();runClock(false)}render()}
@@ -572,8 +573,8 @@ function bootHost(data){
   $("tform").addEventListener("submit",e=>{e.preventDefault();saveTeams()});
   if(location.hash==="#teams"||S.teams.join()===DEF_TEAMS.join())openTeams(true);
   $("tray").addEventListener("click",e=>{const b=e.target.closest(".cell");if(b)go(+b.dataset.i)});
-  $("mk").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const i=S.cur,t=+b.dataset.t,k=b.dataset.k;S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores()});
-  $("play").addEventListener("click",startSong);$("reopen").addEventListener("click",reopen);
+  $("mk").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const i=S.cur,t=+b.dataset.t,k=b.dataset.k;S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores();sendJudge()});
+  $("play").addEventListener("click",()=>startSong(false));$("reopen").addEventListener("click",reopen);
   $("reveal").addEventListener("click",()=>{const k=S.rev.indexOf(S.cur);if(k<0)S.rev.push(S.cur);else S.rev.splice(k,1);save();renderTop()});
   $("prev").addEventListener("click",()=>go(S.cur-1));$("next").addEventListener("click",()=>go(S.cur+1));
   document.addEventListener("keydown",e=>{if($("host").hidden||e.target.closest("input,textarea,summary"))return;if(e.key===" "){e.preventDefault();startSong()}else if(e.key==="r"||e.key==="R")$("reveal").click();else if(e.key==="ArrowRight")go(S.cur+1);else if(e.key==="ArrowLeft")go(S.cur-1);else if(/^[1-9]$/.test(e.key)&&+e.key<=S.teams.length)onBuzz({team:+e.key-1})});
@@ -584,7 +585,7 @@ function bootHost(data){
     room=r;if(!r){$("conn").textContent="[Offline · buzzers unavailable]";return}
     $("conn").textContent="[Connecting…]";r.on("_status",x=>{$("conn").textContent=x==="on"?"[Live · buzzers ready]":x==="busy"?"[Room code busy · retrying]":"[Reconnecting…]"});
     r.on("buzz",onBuzz);
-    r.on("qctl",d=>{const c=d&&d.c;if(c==="start")startSong();else if(c==="reopen")reopen();else if(c==="reveal")$("reveal").click();else if(c==="next")go(S.cur+1);else if(c==="prev")go(S.cur-1);else if((c==="mt"||c==="ma")&&L.locked!=null){const i=S.cur,t=L.locked,k=c==="mt"?"t":"a";S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores();sendJudge()}});
+    r.on("qctl",d=>{const c=d&&d.c;if(c==="mk"){const t=+d.t,k=d.k==="a"?"a":d.k==="t"?"t":"";if(!k||!Number.isInteger(t)||t<0||t>=S.teams.length)return;const i=S.cur;S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores();sendJudge();return}if(c==="start")startSong(true);else if(c==="reopen")reopen();else if(c==="reveal")$("reveal").click();else if(c==="next")go(S.cur+1);else if(c==="prev")go(S.cur-1);else if((c==="mt"||c==="ma")&&L.locked!=null){const i=S.cur,t=L.locked,k=c==="mt"?"t":"a";S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores();sendJudge()}});
     r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});peers=arr.map(p=>p&&(p.presence||p.state||p)||{}).filter(Boolean);const n=new Set(peers.filter(p=>p.role==="player").map(p=>p.team)).size;$("conn").textContent=`[Live · ${n} of ${S.teams.length} teams joined]`;renderMarks();sendJudge()});
     broadcast();
   }).catch(()=>{$("conn").textContent="[Offline · buzzers unavailable]"});
@@ -761,7 +762,9 @@ function judgeQuizHTML(){
   return `<p class="lab">Music quiz · song ${pad(q.n)} of ${pad(q.tot)}</p><h1 class="big" style="font-size:40px">${esc(q.ti)}</h1><p class="mid" style="font-size:24px;color:var(--sec)">${esc(q.ar)}</p>
   <p class="mid" style="font-size:28px;margin-top:24px">${st}</p>
   <div class="acts" style="margin-top:16px"><button class="btn ${q.lk!=null?"":"pri "}xl" data-act="qc" data-c="start">${q.armed||q.lk!=null?"Stop song":"Start song"}</button>${q.lk!=null?`<button class="btn pri xl" data-act="qc" data-c="reopen">Wrong · reopen</button>`:""}</div>
-  ${q.lk!=null?`<p class="lab" style="margin-top:16px">Mark ${tn(q.lk)}</p><div class="row" style="margin-top:8px"><button class="chip" style="min-height:48px;padding:8px 20px" data-act="qc" data-c="mt" aria-pressed="${!!(q.m&&q.m.t)}">✓ Title</button><button class="chip" style="min-height:48px;padding:8px 20px" data-act="qc" data-c="ma" aria-pressed="${!!(q.m&&q.m.a)}">✓ Artist</button></div>`:""}
+  ${q.nt?`<p class="lab" style="margin-top:12px;color:var(--red)">The laptop blocked the music. Click anywhere on the laptop once, then press Start song again.</p>`:""}
+  <p class="lab" style="margin-top:28px">Points · song ${pad(q.n)}</p>
+  <table class="tbl" style="margin-top:4px"><tbody>${(q.teams||[]).map((_,t)=>{const m=(q.ms||[])[t]||{};return `<tr class="${q.lk===t?"act":""}"><td style="font-size:17px">${tn(t)}<span class="lab" style="display:block;margin-top:2px">${(q.sc||[])[t]||0} pts</span></td><td style="text-align:right;white-space:nowrap"><button class="chip" style="min-height:44px" data-act="qc" data-c="mk" data-t="${t}" data-k="t" aria-pressed="${!!m.t}">✓ Title</button> <button class="chip" style="min-height:44px" data-act="qc" data-c="mk" data-t="${t}" data-k="a" aria-pressed="${!!m.a}">✓ Artist</button></td></tr>`}).join("")}</tbody></table>
   <div class="row" style="margin-top:24px"><button class="btn" data-act="qc" data-c="prev">← Prev</button><button class="btn" data-act="qc" data-c="reveal">${q.rev?"Hide answer":"Reveal on TV"}</button><button class="btn" data-act="qc" data-c="next">Next →</button></div>
   <div class="acts"><button class="btn gh" data-act="pick">Quiz done · who won? →</button></div>`;
 }
@@ -802,7 +805,7 @@ function act(a,ds){
   else if(a==="board")setPh("board",{last:[]});
   else if(a==="next"){const ni=evDone(e)?B.i+1:B.i;if(ni<B.events.length)setPh("intro",{i:ni,last:[]});else setPh("final",{champ:-1})}
   else if(a==="champ")setPh("final",{champ:+ds.t});
-  else if(a==="qc"){try{broom&&broom.emit("qctl",{c:ds.c})}catch(x){}}
+  else if(a==="qc"){try{broom&&broom.emit("qctl",ds.c==="mk"?{c:"mk",t:+ds.t,k:ds.k}:{c:ds.c})}catch(x){}}
   else if(a==="editr"){editing=true;renderShow();const r=$("redit");if(r)r.focus()}
   else if(a==="canr"){editing=false;renderShow()}
   else if(a==="saver"){e.r=$("redit").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,10);editing=false;pushB()}
