@@ -65,11 +65,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .cell{aspect-ratio:1;border:1px solid var(--bv);border-radius:4px;background:transparent;color:var(--sec);font:400 12px/1 "Space Mono",monospace;cursor:pointer;padding:0;min-height:30px}
 .cell.done{background:var(--seg);border-color:var(--seg);color:var(--dis)}
 .cell.cur{border-color:var(--dsp);color:var(--dsp);background:var(--sr)}
+.spotwrap{position:fixed;right:20px;bottom:16px;width:300px;height:80px;z-index:5}
+.spotwrap .player{height:80px;border-radius:12px;overflow:hidden;background:#fff}
+.spotcover{position:absolute;inset:0;background:var(--bg);border:1px solid var(--bd);border-radius:12px;display:flex;align-items:center;padding:0 16px;z-index:2}
+#spotclose{display:none}
+.spotwrap.show{right:50%;bottom:50%;transform:translate(50%,50%);width:min(480px,calc(100vw - 32px));height:auto;background:#fff;border:1px solid var(--bv);border-radius:16px;padding:16px;z-index:30;box-shadow:0 0 0 100vmax rgba(255,255,255,.92)}
+.spotwrap.show .spotcover{display:none}
+.spotwrap.show #spotclose{display:block;margin:12px 0 0 auto}
+.cell.nolink{border-style:dashed}
+#host{padding-bottom:110px}
 @media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr);gap:24px}.dial{max-width:300px}.status{font-size:28px}}
 </style>
 <header class="band meta">
   <div><p class="lab">Tinsel Games · Event 01</p><h1>Name That Intro</h1></div>
-  <div class="seg"><a class="btn gh" href="#show">← The Games</a><button class="btn" id="tbtn" aria-expanded="false">Name teams</button><a class="btn pri" href="#won">Quiz done · who won? →</a></div>
+  <div class="seg"><a class="btn gh" href="#show">← The Games</a><button class="btn" id="tbtn" aria-expanded="false">Name teams</button><button class="btn" id="peek">Spotify player</button><a class="btn pri" href="#won">Quiz done · who won? →</a></div>
 </header>
 
 <style>
@@ -169,12 +178,14 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
     <summary class="lab">Set up songs and teams</summary>
     <div class="set">
       <div style="display:grid;gap:16px" id="tnames"></div>
-      <label class="fld"><span class="lab">One song per line: Title - Artist, in play order. Match your Spotify playlist order.</span><textarea id="songs" spellcheck="false"></textarea></label>
+      <label class="fld"><span class="lab">One song per line, in play order: Title | Artist | Spotify link (Share → Copy song link)</span><textarea id="songs" spellcheck="false"></textarea></label>
     </div>
     <div class="row" style="align-items:center;padding-bottom:16px"><button class="btn pri" id="save">Save</button><button class="btn" id="reset">Clear all marks</button><span class="lab" id="msg"></span></div>
   </details>
 </section>
 </div>
+
+<div class="spotwrap" id="spotwrap" hidden><div class="player"><div id="spot"></div></div><div class="spotcover"><p class="lab" id="spotmsg">[Spotify loading…]</p></div><p class="lab" style="margin-top:12px" id="spothelp" hidden>If a song won't start, press ▶ here once. After that the Start song button plays each intro.</p><button class="btn" id="spotclose">Done</button></div>
 
 <!-- ================= PLAYER PHONE ================= -->
 <div id="player" hidden>
@@ -314,7 +325,26 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
 
 <script>
 {
-const DEF_SONGS=[["All I Want for Christmas Is You","Mariah Carey"],["Last Christmas","Wham!"],["Merry Xmas Everybody","Slade"],["Jingle Bell Rock","Bobby Helms"],["Rockin' Around the Christmas Tree","Brenda Lee"],["Driving Home for Christmas","Chris Rea"],["Santa Tell Me","Ariana Grande"],["Feliz Navidad","José Feliciano"],["Merry Christmas Everyone","Shakin' Stevens"],["It's Beginning to Look a Lot Like Christmas","Michael Bublé"],["Fairytale of New York","The Pogues and Kirsty MacColl"],["I Wish It Could Be Christmas Everyday","Wizzard"],["Step into Christmas","Elton John"],["Do They Know It's Christmas?","Band Aid"],["Wonderful Christmastime","Paul McCartney"],["Underneath the Tree","Kelly Clarkson"],["Stay Another Day","East 17"],["Mistletoe and Wine","Cliff Richard"],["Christmas Lights","Coldplay"],["Happy Xmas (War Is Over)","John Lennon and Yoko Ono"]];
+const DEF_SONGS=[
+["All I Want for Christmas Is You","Mariah Carey","spotify:track:0bYg9bo50gSsH3LtXe2SQn"],
+["Last Christmas","Wham!","spotify:track:2FRnf9qhLbvw8fu4IBXx78"],
+["Merry Xmas Everybody","Slade","spotify:track:0UZeOAlO2Wm6LIq8uhf05l"],
+["Jingle Bell Rock","Bobby Helms","spotify:track:7vQbuQcyTflfCIOu3Uzzya"],
+["Rockin' Around the Christmas Tree","Brenda Lee","spotify:track:2EjXfH91m7f8HiJN1yQg97"],
+["Driving Home for Christmas","Chris Rea","spotify:track:3Z3QhZAZpqwZa1phsbQ3JZ"],
+["Feliz Navidad","José Feliciano","spotify:track:0oPdaY4dXtc3ZsaG17V972"],
+["Merry Christmas Everyone","Shakin' Stevens","spotify:track:2TE4xW3ImvpltVU0cPcKUn"],
+["It's Beginning to Look a Lot Like Christmas","Michael Bublé","spotify:track:3it2BvJfyhPEWF3kD2TZJ1"],
+["Fairytale of New York","The Pogues and Kirsty MacColl","spotify:track:3VTNVsTTu05dmTsVFrmGpK"],
+["I Wish It Could Be Christmas Everyday","Wizzard","spotify:track:1mH6tZC6iXIHPI6EixCwxw"],
+["Do They Know It's Christmas?","Band Aid","spotify:track:4Yg2w0P29BBBMixyeNjDtj"],
+["Underneath the Tree","Kelly Clarkson","spotify:track:3YZE5qDV7u1ZD1gZc47ZeR"],
+["Mistletoe","Justin Bieber","spotify:track:7xapw9Oy21WpfEcib2ErSA"],
+["It's the Most Wonderful Time of the Year","Andy Williams","spotify:track:5hslUAKq9I9CG2bAulFkHN"],
+["Happy Xmas (War Is Over)","John Lennon and Yoko Ono","spotify:track:27RYrbL6S02LNVhDWVl38b"],
+["Santa Tell Me","Ariana Grande","spotify:track:0lizgQ7Qw35od7CYaoMBZb"]];
+const SONGS_V=6;
+const toUri=v=>{const m=String(v||"").match(/track[/:]([A-Za-z0-9]{22})/);return m?"spotify:track:"+m[1]:""};
 const DEF_TEAMS=["Team 1","Team 2","Team 3","Team 4"];
 const PTS=[5,3,2,1],KEY="tinsel-intro-quiz-v1",SKEY="tinsel-show-v1",DUR=30000,C=804.2;
 const $=id=>document.getElementById(id);
@@ -408,7 +438,7 @@ function renderTop(){
   const i=S.cur,s=S.songs[i]||["",""];
   $("num").textContent=pad(i+1);$("pos").textContent=`Song ${pad(i+1)} / ${pad(S.songs.length)}`;
   let h="";
-  for(let k=0;k<S.songs.length;k++)h+=`<button class="cell${S.rev.includes(k)?" done":""}${k===i?" cur":""}" data-i="${k}" aria-label="Song ${k+1}">${pad(k+1)}</button>`;
+  for(let k=0;k<S.songs.length;k++)h+=`<button class="cell${S.rev.includes(k)?" done":""}${k===i?" cur":""}${S.songs[k][2]?"":" nolink"}" data-i="${k}" aria-label="Song ${k+1}">${pad(k+1)}</button>`;
   $("tray").innerHTML=h;
   const shown=S.rev.includes(i);
   $("ans").innerHTML=shown?`<p class="lab">Answer</p><p class="t">${esc(s[0])}</p><p class="a">${esc(s[1])}</p>`:`<p class="lab">Answer</p><p class="a" style="margin-top:8px">[Hidden]</p>`;
@@ -438,7 +468,7 @@ function renderScores(){
 
 function renderSetup(){
   $("tnames").innerHTML=S.teams.map((n,t)=>`<label class="fld"><span class="lab">Team ${t+1}</span><input id="tn${t}" value="${esc(n)}"></label>`).join("");
-  $("songs").value=S.songs.map(s=>s[0]+" - "+s[1]).join("\n");
+  $("songs").value=S.songs.map(s=>[s[0],s[1],s[2]?"https://open.spotify.com/track/"+String(s[2]).split(":").pop():""].join(" | ")).join("\n");
 }
 const render=()=>{renderTop();renderMarks();renderScores()};
 
@@ -456,34 +486,69 @@ function saveTeams(){
 
 function beep(f){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.12,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.25);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}catch(e){}}
 
+/* spotify (from the earlier Vercel version) */
+let spot=null,spotReady=false,loadedUri="",wasPlaying=false,ourPause=false,pendingPlay=false,pausedLeft=0;
+const curUri=()=>(S.songs[S.cur]&&S.songs[S.cur][2])||"";
+function spotLoad(play){
+  const uri=curUri();if(!spotReady||!uri)return;
+  try{
+    if(uri!==loadedUri){loadedUri=uri;pendingPlay=!!play;spot.loadUri(uri);if(play)setTimeout(()=>{if(pendingPlay){pendingPlay=false;try{spot.play()}catch(e){}}},1500)}
+    else if(play)spot.play();
+  }catch(e){$("spotmsg").textContent="[Spotify load error]"}
+}
+const spotPause=()=>{pendingPlay=false;if(!spotReady||!wasPlaying)return;ourPause=true;try{spot.pause()}catch(e){}};
+const spotResume=()=>{try{spotReady&&spot.resume()}catch(e){}};
+function onPlaying(){if(S.rev.includes(S.cur))return;if(L.locked==null&&!L.armed){L.armed=true;L.out=[];broadcast();runClock(true);render()}}
+function onStopped(){if(ourPause){ourPause=false;return}if(L.armed){L.armed=false;stopClock();broadcast();render()}}
+window.onSpotifyIframeApiReady=api=>{
+  const first=curUri()||"spotify:track:0bYg9bo50gSsH3LtXe2SQn";
+  api.createController($("spot"),{uri:first,width:"100%",height:80},c=>{
+    spot=c;spotReady=true;loadedUri=first;$("spotmsg").textContent="[Spotify ready]";
+    c.addListener("ready",()=>{if(pendingPlay){pendingPlay=false;try{spot.play()}catch(e){}}});
+    c.addListener("playback_update",e=>{const d=e&&e.data;if(!d)return;
+      const playing=!d.isPaused&&!(d.duration&&d.position>=d.duration);
+      $("spotmsg").textContent=playing?(d.duration&&d.duration<=31000?"[Playing a 30s preview · log in to Spotify]":"[Playing]"):"[Spotify ready]";
+      if(playing&&!wasPlaying){wasPlaying=true;onPlaying()}
+      else if(!playing&&wasPlaying){wasPlaying=false;onStopped()}
+      renderTop()});
+    spotLoad(false);
+  });
+};
 function stopClock(){if(timer)cancelAnimationFrame(timer);timer=null}
-function runClock(){
-  stopClock();tEnd=performance.now()+DUR;
+function runClock(fresh=true){
+  stopClock();if(fresh)tEnd=performance.now()+DUR;
   const tick=now=>{const left=Math.max(0,tEnd-now);$("arc").setAttribute("stroke-dashoffset",C*(1-left/DUR));$("clock").textContent=`[${pad(Math.ceil(left/1000))}s]`;
-    if(left>0&&L.locked==null)timer=requestAnimationFrame(tick);else{timer=null;if(left<=0){L.armed=false;broadcast();$("clock").textContent="[Time]";$("status").textContent="Time. No one got it.";beep(220)}}};
+    if(left>0&&L.locked==null)timer=requestAnimationFrame(tick);else{timer=null;if(left<=0){L.armed=false;spotPause();broadcast();$("clock").textContent="[Time]";$("status").textContent="Time. No one got it.";beep(220)}}};
   timer=requestAnimationFrame(tick);
 }
 
 function startSong(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
-  if(L.armed||L.locked!=null){L.armed=false;L.locked=null;stopClock();$("arc").setAttribute("stroke-dashoffset",C);broadcast();render();return}
-  L.armed=true;L.locked=null;L.out=[];broadcast();runClock();render();
+  if(L.armed||L.locked!=null){L.armed=false;L.locked=null;stopClock();spotPause();$("arc").setAttribute("stroke-dashoffset",C);broadcast();render();return}
+  if(spotReady&&curUri()){spotLoad(true);$("status").textContent="Starting the song…";setTimeout(()=>{if(!wasPlaying&&!L.armed&&L.locked==null){$("spotmsg").textContent="[Press ▶ once in the player]";$("spothelp").hidden=false;$("spotwrap").classList.add("show")}},3500);return}
+  L.armed=true;L.locked=null;L.out=[];broadcast();runClock(true);render();
 }
-function reopen(){if(L.locked==null)return;L.out=[...L.out,L.locked];L.locked=null;L.armed=true;broadcast();runClock();render()}
+function reopen(){if(L.locked==null)return;L.out=[...L.out,L.locked];L.locked=null;L.armed=L.out.length<S.teams.length;tEnd=performance.now()+(pausedLeft||DUR);broadcast();if(L.armed){spotResume();runClock(false)}render()}
 function onBuzz(d){
   const t=d&&Number.isInteger(d.team)?d.team:-1;
   if(!L.armed||L.locked!=null||t<0||t>=S.teams.length||L.out.includes(t))return;
+  spotPause();pausedLeft=Math.max(1000,tEnd-performance.now());
   L.locked=t;L.armed=false;stopClock();beep(880);broadcast();render();
 }
-function go(i){if(i<0||i>=S.songs.length)return;stopClock();L.armed=false;L.locked=null;L.out=[];$("arc").setAttribute("stroke-dashoffset",C);S.cur=i;save();broadcast();render()}
+function go(i){if(i<0||i>=S.songs.length)return;stopClock();spotPause();setTimeout(()=>spotLoad(false),0);L.armed=false;L.locked=null;L.out=[];$("arc").setAttribute("stroke-dashoffset",C);S.cur=i;save();broadcast();render()}
 
 function hostResume(){try{const b=JSON.parse(localStorage.getItem(SKEY)||"null");if(b&&Array.isArray(b.teams)&&b.teams.length===S.teams.length&&b.teams.join()!==S.teams.join()){S.teams=b.teams.map(String);save();broadcast()}}catch(e){}render();renderSetup()}
 function bootHost(data){
   let d=data&&data.songs?data:null;
   if(!d){try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}}
-  if(d&&Array.isArray(d.songs)&&d.songs.length)S={...S,...d};
+  if(d&&Array.isArray(d.songs)&&d.songs.length){S={...S,...d};if(d.songsV!==SONGS_V){S.songs=DEF_SONGS;S.marks={};S.rev=[];S.cur=0}}
+  S.songsV=SONGS_V;save();
   try{const b=JSON.parse(localStorage.getItem(SKEY)||"null");if(b&&Array.isArray(b.teams)&&b.teams.length===S.teams.length)S.teams=b.teams.map(String)}catch(e){}
   $("ticks").innerHTML=ticks();render();renderSetup();$("jhint").innerHTML="One phone per team: "+joinHint()+".";
+  $("spotwrap").hidden=false;
+  $("peek").addEventListener("click",()=>{$("spothelp").hidden=false;$("spotwrap").classList.add("show")});
+  $("spotclose").addEventListener("click",()=>$("spotwrap").classList.remove("show"));
+  {const sc=document.createElement("script");sc.src="https://open.spotify.com/embed/iframe-api/v1";sc.async=true;sc.onerror=()=>{$("spotmsg").textContent="[Spotify didn't load · play music manually]"};document.body.appendChild(sc)}
   $("tbtn").addEventListener("click",()=>openTeams($("tpanel").hidden));
   $("tclose").addEventListener("click",()=>openTeams(false));
   $("tsave").addEventListener("click",saveTeams);
@@ -496,7 +561,7 @@ function bootHost(data){
   $("prev").addEventListener("click",()=>go(S.cur-1));$("next").addEventListener("click",()=>go(S.cur+1));
   document.addEventListener("keydown",e=>{if($("host").hidden||e.target.closest("input,textarea,summary"))return;if(e.key===" "){e.preventDefault();startSong()}else if(e.key==="r"||e.key==="R")$("reveal").click();else if(e.key==="ArrowRight")go(S.cur+1);else if(e.key==="ArrowLeft")go(S.cur-1);else if(/^[1-9]$/.test(e.key)&&+e.key<=S.teams.length)onBuzz({team:+e.key-1})});
   $("pads").addEventListener("click",e=>{const b=e.target.closest(".pad");if(b&&!b.disabled)onBuzz({team:+b.dataset.t})});
-  $("save").addEventListener("click",()=>{const songs=$("songs").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[-–—]\s+/);return [m[0],m.slice(1).join(" - ")||"?"]});if(!songs.length){$("msg").textContent="[Error: add a song]";return}S.songs=songs;S.teams=S.teams.map((n,t)=>$("tn"+t).value.trim()||n);S.cur=Math.min(S.cur,songs.length-1);S.rev=S.rev.filter(i=>i<songs.length);save();shareTeams();broadcast();render();renderSetup();$("msg").textContent=`[Saved · ${songs.length} songs]`});
+  $("save").addEventListener("click",()=>{const songs=$("songs").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{let m=l.split(/\s*\|\s*/);if(m.length<2)m=l.split(/\s+[-–—]\s+/);const u=toUri(m.find(x=>/spotify/.test(x))||"");m=m.filter(x=>!/spotify/.test(x));return [m[0],m.slice(1).join(" - ")||"?",u]});if(!songs.length){$("msg").textContent="[Error: add a song]";return}S.songs=songs;S.teams=S.teams.map((n,t)=>$("tn"+t).value.trim()||n);S.cur=Math.min(S.cur,songs.length-1);S.rev=S.rev.filter(i=>i<songs.length);save();shareTeams();broadcast();render();renderSetup();$("msg").textContent=`[Saved · ${songs.length} songs]`});
   $("reset").addEventListener("click",()=>{const b=$("reset");if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Click again to clear";setTimeout(()=>{b.dataset.s="";b.textContent="Clear all marks"},3000);return}S.marks={};S.rev=[];S.cur=0;b.dataset.s="";b.textContent="Clear all marks";save();go(0);$("msg").textContent="[Cleared]"});
   (getRoom()).then(r=>{
     room=r;if(!r){$("conn").textContent="[Offline · buzzers unavailable]";return}
@@ -737,6 +802,7 @@ const booted={};
 function route(){
   const h=location.hash;
   ["host","player","show"].forEach(id=>$(id).hidden=true);
+  if(h!=="#quiz"&&h!=="#teams"){$("spotwrap").hidden=true;try{spotPause()}catch(e){}}else if(booted.h)$("spotwrap").hidden=false;
   if(h==="#buzz"){document.title="Tinsel Games · Buzzer";$("player").hidden=false;if(!booted.p){booted.p=1;bootPlayer()}}
   else if(h==="#quiz"||h==="#teams"){document.title="Name That Intro · Tinsel Games";$("host").hidden=false;if(!booted.h){booted.h=1;window.claude?.hot?.snapshot?.(()=>S);window.claude?.hot?.ready?window.claude.hot.ready(bootHost):bootHost(window.claude?.hot?.data??{})}else hostResume()}
   else{document.title="The Tinsel Games";$("show").hidden=false;if(!booted.s){booted.s=1;bootShow(h==="#judge",h==="#won")}else showResume(h==="#won")}
