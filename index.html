@@ -290,7 +290,7 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
 #show.judge .brk{grid-template-columns:minmax(0,1fr)}
 @media(max-width:900px){.brk{grid-template-columns:minmax(0,1fr)}}
 .champ{font:800 clamp(56px,9vw,160px)/1 "Doto","Space Mono",monospace;color:var(--dsp);letter-spacing:-.03em;margin:16px 0 0}
-.menu{border-top:1px solid var(--bd)}
+.menu{border-top:1px solid var(--bd);padding-bottom:140px}
 .chip:disabled{opacity:.35;cursor:default}
 .chip.dn{background:var(--seg);border-color:var(--seg)}
 #show.judge .enum{font-size:96px;text-align:left}
@@ -328,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
       <div class="row" style="align-items:center"><button class="btn pri" id="wsave">Save Wi-Fi</button><button class="btn" id="wclear">Remove</button><span class="lab" id="wmsg"></span></div>
     </div>
   </div>
-  <div class="join" style="margin-top:32px;align-items:center"><div style="flex:1 1 320px"><p class="lab">Judge's phone</p><p style="margin:4px 0 0">Scan this code with the judge's phone to run the show from it. The TV follows along.</p><p class="joinurl" id="jlink" style="font-size:16px;margin-top:12px"></p><p class="lab" style="margin-top:16px">On the laptop: Space or → presses the red button · M opens this menu</p></div><div id="jqr" class="qr" style="padding:12px"></div></div>
+  <div class="join" style="margin-top:32px;align-items:center;justify-content:flex-start;gap:24px"><div id="jqr" class="qr" style="padding:12px"></div><div style="flex:1 1 320px"><p class="lab">Judge's phone</p><p style="margin:4px 0 0">Scan this code with the judge's phone to run the show from it. The TV follows along.</p><p class="joinurl" id="jlink" style="font-size:16px;margin-top:12px"></p><p class="lab" style="margin-top:16px">On the laptop: Space or → presses the red button · M opens this menu</p></div></div>
 </section>
 </div>
 
