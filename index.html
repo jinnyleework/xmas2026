@@ -355,7 +355,7 @@ const DEF_SONGS=[
 const SONGS_V=6;
 const toUri=v=>{const m=String(v||"").match(/track[/:]([A-Za-z0-9]{22})/);return m?"spotify:track:"+m[1]:""};
 const DEF_TEAMS=["Team 1","Team 2","Team 3","Team 4"];
-const PTS=[5,3,2,1],KEY="tinsel-intro-quiz-v1",SKEY="tinsel-show-v1",DUR=30000,C=804.2;
+const PTS=[5,3,2,1],KEY="tinsel-intro-quiz-v1",SKEY="tinsel-show-v1",DUR=60000,C=804.2;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -384,13 +384,14 @@ function makeRoom(){
   const fire=(t,d)=>(H[t]||[]).forEach(f=>{try{f(d)}catch(e){}});
   const merged=()=>Object.assign({},...Object.values(mine));
   const firePeers=withMe=>{const me=merged(),all=[...others];if(withMe&&Object.keys(me).length)all.push(me);P.forEach(f=>{try{f(all)}catch(e){}})};
-  const api={on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){P.push(f)},emit(){},presence(){}};
+  const api={on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){P.push(f)},emit(){},emitJudge(){},presence(){}};
   if(INCLAUDE){
     return Promise.resolve(window.claude.use("room")).then(r=>{if(!r)return null;
       const hooked=new Set();
       api.on=(t,f)=>{(H[t]=H[t]||[]).push(f);if(t!=="_status"&&!hooked.has(t)){hooked.add(t);r.on(t,d=>fire(t,d))}};
       r.onPeers(list=>{others=(Array.isArray(list)?list:Object.values(list||{})).map(p=>p&&(p.presence||p.state||p)).filter(Boolean);firePeers(false)});
       api.emit=(t,d)=>{try{r.emit(t,d)}catch(e){}};
+      api.emitJudge=(t,d)=>{try{r.emit(t,d)}catch(e){}};
       api.presence=p=>{mine[p.role||"x"]=p;try{r.presence(merged())}catch(e){}};
       setTimeout(()=>fire("_status","on"),0);
       return api}).catch(()=>null);
@@ -415,11 +416,12 @@ function makeRoom(){
   const broadcast=(m,except)=>conns.forEach((_,c)=>{if(c!==except&&c.open){try{c.send(m)}catch(e){}}});
   const share=()=>{others=[...conns.values()].filter(Boolean);const me=merged(),list=[...others];if(Object.keys(me).length)list.push(me);broadcast({k:"peers",d:list});firePeers(true)};
   api.emit=(t,d)=>broadcast({k:"emit",t,d});
+  api.emitJudge=(t,d)=>conns.forEach((p,c)=>{if(p&&p.B&&c.open){try{c.send({k:"emit",t,d})}catch(e){}}});
   api.presence=p=>{mine[p.role||"x"]=p;share()};
   const start=()=>{peer=new Peer(ID);
     peer.on("open",()=>fire("_status","on"));
     peer.on("connection",c=>{c.on("open",()=>{conns.set(c,null);share()});
-      c.on("data",m=>{if(!m||typeof m!=="object")return;if(m.k==="emit"&&typeof m.t==="string"){fire(m.t,m.d);broadcast(m,c)}else if(m.k==="pres"){conns.set(c,m.d&&typeof m.d==="object"?m.d:null);share()}});
+      c.on("data",m=>{if(!m||typeof m!=="object")return;if(m.k==="emit"&&typeof m.t==="string"){if(m.t==="qctl"){const p=conns.get(c);if(p&&p.B)fire(m.t,m.d);return}fire(m.t,m.d);broadcast(m,c)}else if(m.k==="pres"){conns.set(c,m.d&&typeof m.d==="object"?m.d:null);share()}});
       c.on("close",()=>{conns.delete(c);share()});c.on("error",()=>{})});
     peer.on("error",e=>{if(e&&e.type==="unavailable-id"){fire("_status","busy");try{peer.destroy()}catch(x){}setTimeout(start,3000)}});
     peer.on("disconnected",()=>{fire("_status","off");try{peer.reconnect()}catch(e){}})};
@@ -435,6 +437,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const mark=(i,t)=>(S.marks[i]&&S.marks[i][t])||{t:false,a:false};
 const totals=()=>S.teams.map((_,t)=>S.songs.reduce((n,_,i)=>{const m=mark(i,t);return n+(m.t?1:0)+(m.a?1:0)},0));
 
+function judgeInfo(){const s=S.songs[S.cur]||["",""];return {n:S.cur+1,tot:S.songs.length,ti:String(s[0]),ar:String(s[1]),lk:L.locked,armed:!!L.armed,rev:S.rev.includes(S.cur),m:L.locked!=null?mark(S.cur,L.locked):null,teams:S.teams,v:Date.now()}}
+function sendJudge(){try{room&&room.emitJudge("qinfo",judgeInfo())}catch(e){}}
 function broadcast(){
   L={...L,song:S.cur,teams:S.teams,v:Date.now()};
   if(!room)return;
@@ -463,6 +467,7 @@ function renderTop(){
   else if(!timer){st.textContent=shown?"Mark the teams, then next song.":"Press start, then play the song.";ck.textContent="[Ready]"}
   $("reopen").hidden=L.locked==null;
   $("play").textContent=L.armed||L.locked!=null?"Stop":"Start song";
+  sendJudge();
 }
 
 function renderMarks(){
@@ -579,7 +584,8 @@ function bootHost(data){
     room=r;if(!r){$("conn").textContent="[Offline · buzzers unavailable]";return}
     $("conn").textContent="[Connecting…]";r.on("_status",x=>{$("conn").textContent=x==="on"?"[Live · buzzers ready]":x==="busy"?"[Room code busy · retrying]":"[Reconnecting…]"});
     r.on("buzz",onBuzz);
-    r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});peers=arr.map(p=>p&&(p.presence||p.state||p)||{}).filter(Boolean);const n=new Set(peers.filter(p=>p.role==="player").map(p=>p.team)).size;$("conn").textContent=`[Live · ${n} of ${S.teams.length} teams joined]`;renderMarks()});
+    r.on("qctl",d=>{const c=d&&d.c;if(c==="start")startSong();else if(c==="reopen")reopen();else if(c==="reveal")$("reveal").click();else if(c==="next")go(S.cur+1);else if(c==="prev")go(S.cur-1);else if((c==="mt"||c==="ma")&&L.locked!=null){const i=S.cur,t=L.locked,k=c==="mt"?"t":"a";S.marks[i]=S.marks[i]||{};S.marks[i][t]={...mark(i,t)};S.marks[i][t][k]=!S.marks[i][t][k];save();renderMarks();renderScores();sendJudge()}});
+    r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});peers=arr.map(p=>p&&(p.presence||p.state||p)||{}).filter(Boolean);const n=new Set(peers.filter(p=>p.role==="player").map(p=>p.team)).size;$("conn").textContent=`[Live · ${n} of ${S.teams.length} teams joined]`;renderMarks();sendJudge()});
     broadcast();
   }).catch(()=>{$("conn").textContent="[Offline · buzzers unavailable]"});
 }
@@ -640,7 +646,7 @@ const PHS=["teams","intro","join","play","bracket","pick","board","final"];
 const judgeURL=()=>INCLAUDE?"https://claude.ai/artifact/XeEKQWewtJtWdgsG5DAmK2#judge":`${location.origin}${location.pathname}?room=${roomCode()}#judge`;
 const joinURL=()=>INCLAUDE?"https://claude.ai/artifact/XeEKQWewtJtWdgsG5DAmK2#buzz":`${location.origin}${location.pathname}?room=${roomCode()}#buzz`;
 let joined=new Set();
-let B=null,broom=null,prevLead,editing=false,beeped=true;
+let B=null,broom=null,prevLead,editing=false,beeped=true,QI=null;
 const short=s=>String(s).replace(/^the\s+/i,"");
 const pts=x=>x===1?"1 point":`${x} points`;
 const kind=e=>e.k==="solo"?"1 player per team":"Whole team";
@@ -705,7 +711,7 @@ function renderShow(){
     const wf=wifi();
     h=`<div class="intro${wf?" jn":""}">${wf?`<div class="qrs"><figure><div id="qrw" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">1 · Wi-Fi</span>${esc(wf.s)}</figcaption></figure><figure><div id="qr" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">2 · The game</span>Join and pick a team</figcaption></figure></div>`:`<div id="qr" class="qr"></div>`}<div><p class="lab">Before the quiz · one phone per team</p><h1 class="big">Grab a phone and join</h1><ol class="rules">${wf?`<li>Scan the Wi-Fi code to get online.</li><li>Scan the game code, or type the link below.</li>`:`<li>Scan the code, or type the link below.</li>`}<li>Pick your team.</li><li>Keep the screen on. That phone is your buzzer.</li></ol>${INCLAUDE?"":`<p class="lab" style="margin-top:24px">Room code</p><p class="champ" style="margin-top:4px;font-size:clamp(44px,5.5vw,96px)">${esc(roomCode())}</p>`}<p class="joinurl">${esc(joinURL().replace(/^https?:\/\//,""))}</p><p class="lab" id="jcount" style="margin-top:16px"></p><div class="acts"><button class="btn pri xl" data-act="quiz">Everyone's in · open the quiz →</button><button class="btn gh" data-act="rules">Back</button></div></div></div>`;
   }else if(B.ph==="play"){
-    h=isQuiz(e)?`<p class="lab">Event ${pad(B.i+1)} · in progress</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">The quiz is running on the quiz screen.</p><div class="acts"><button class="btn pri xl" data-act="pick">Quiz done · who won? →</button>${JUDGE?`<p class="lab" style="margin-left:8px">The quiz runs on the TV laptop</p>`:`<button class="btn xl" data-act="quiz">Back to the quiz</button>`}</div>`
+    h=isQuiz(e)&&JUDGE?judgeQuizHTML():isQuiz(e)?`<p class="lab">Event ${pad(B.i+1)} · in progress</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">The quiz is running on the quiz screen.</p><div class="acts"><button class="btn pri xl" data-act="pick">Quiz done · who won? →</button>${JUDGE?`<p class="lab" style="margin-left:8px">The quiz runs on the TV laptop</p>`:`<button class="btn xl" data-act="quiz">Back to the quiz</button>`}</div>`
     :e.t===0?`<p class="lab">Event ${pad(B.i+1)} · ${kind(e)} · no timer</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">${esc(e.r[e.r.length-1]||"First to finish wins.")}</p><p class="lab" style="margin-top:32px">Music</p><div class="row" style="margin-top:8px;align-items:center"><button class="btn" data-act="mus">${B.mus?"Stop":"Start"}</button><span style="width:16px"></span><button class="chip" data-act="mnext">♪ Next song</button></div><div class="acts"><button class="btn pri xl" data-act="pick">Who won? →</button><button class="btn gh" data-act="rules">Rules</button></div>`
     :`<div class="play"><div class="tdial"><svg viewBox="0 0 300 300" aria-hidden="true"><g>${ticks()}</g><circle id="tarc" cx="150" cy="150" r="128" fill="none" stroke="var(--dsp)" stroke-width="2" transform="rotate(-90 150 150)" stroke-dasharray="804.2" stroke-dashoffset="804.2"/></svg><b id="tnum">${pad(e.t)}</b></div><div><p class="lab">Event ${pad(B.i+1)} · ${kind(e)} · <span id="tlab">[Ready]</span></p><h1 class="big">${esc(e.n)}</h1><p class="lab" style="margin-top:32px">Timer · music plays while it runs</p><div class="row" style="margin-top:8px;align-items:center">${B.tEnd?`<button class="btn" data-act="tstop">Stop</button>`:`<button class="btn" data-act="tgo">${B.tLeft?"Resume":"Start"}</button>`}<button class="btn" data-act="treset">Restart</button><span style="width:16px"></span><button class="chip" data-act="mnext">♪ Next song</button></div><div class="acts"><button class="btn pri xl" data-act="pick">Who won? →</button><button class="btn gh" data-act="rules">Rules</button></div></div></div>`;
   }else if(B.ph==="bracket"&&B.br){
@@ -747,6 +753,18 @@ function applyMusic(){
     else if(!wasPlaying){try{spot.resume()}catch(x){}}
   }else if(wasPlaying)spotPause();
 }
+function judgeQuizHTML(){
+  const q=QI;
+  if(!q)return `<p class="lab">Music quiz</p><h1 class="big">Waiting for the quiz on the TV…</h1><p class="lab" style="margin-top:16px">The song and controls appear here once the TV opens the quiz.</p><div class="acts"><button class="btn gh" data-act="pick">Quiz done · who won? →</button></div>`;
+  const tn=i=>esc(short(q.teams&&q.teams[i]||"Team "+(i+1)));
+  const st=q.lk!=null?`${tn(q.lk)} buzzed`:q.armed?"Buzzers open":"Ready";
+  return `<p class="lab">Music quiz · song ${pad(q.n)} of ${pad(q.tot)}</p><h1 class="big" style="font-size:40px">${esc(q.ti)}</h1><p class="mid" style="font-size:24px;color:var(--sec)">${esc(q.ar)}</p>
+  <p class="mid" style="font-size:28px;margin-top:24px">${st}</p>
+  <div class="acts" style="margin-top:16px"><button class="btn ${q.lk!=null?"":"pri "}xl" data-act="qc" data-c="start">${q.armed||q.lk!=null?"Stop song":"Start song"}</button>${q.lk!=null?`<button class="btn pri xl" data-act="qc" data-c="reopen">Wrong · reopen</button>`:""}</div>
+  ${q.lk!=null?`<p class="lab" style="margin-top:16px">Mark ${tn(q.lk)}</p><div class="row" style="margin-top:8px"><button class="chip" style="min-height:48px;padding:8px 20px" data-act="qc" data-c="mt" aria-pressed="${!!(q.m&&q.m.t)}">✓ Title</button><button class="chip" style="min-height:48px;padding:8px 20px" data-act="qc" data-c="ma" aria-pressed="${!!(q.m&&q.m.a)}">✓ Artist</button></div>`:""}
+  <div class="row" style="margin-top:24px"><button class="btn" data-act="qc" data-c="prev">← Prev</button><button class="btn" data-act="qc" data-c="reveal">${q.rev?"Hide answer":"Reveal on TV"}</button><button class="btn" data-act="qc" data-c="next">Next →</button></div>
+  <div class="acts"><button class="btn gh" data-act="pick">Quiz done · who won? →</button></div>`;
+}
 function renderJoined(){const el=$("jcount");if(!el)return;const t=[...joined].filter(i=>i>=0&&i<B.teams.length);el.textContent=t.length?`[${t.length} of ${B.teams.length} teams in · ${t.map(i=>short(B.teams[i])).join(", ")}]`:"[Waiting for phones…]"}
 function updTimer(){
   if(!B||B.ph!=="play"||!B.events[B.i].t)return;const el=$("tnum");if(!el)return;
@@ -784,6 +802,7 @@ function act(a,ds){
   else if(a==="board")setPh("board",{last:[]});
   else if(a==="next"){const ni=evDone(e)?B.i+1:B.i;if(ni<B.events.length)setPh("intro",{i:ni,last:[]});else setPh("final",{champ:-1})}
   else if(a==="champ")setPh("final",{champ:+ds.t});
+  else if(a==="qc"){try{broom&&broom.emit("qctl",{c:ds.c})}catch(x){}}
   else if(a==="editr"){editing=true;renderShow();const r=$("redit");if(r)r.focus()}
   else if(a==="canr"){editing=false;renderShow()}
   else if(a==="saver"){e.r=$("redit").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,10);editing=false;pushB()}
@@ -828,6 +847,7 @@ function bootShow(judge,won){
     let k=1;const lab=()=>$("shconn").textContent=k>1?`[Live · ${k} screens synced]`:"[Live]";
     $("shconn").textContent="[Connecting…]";r.on("_status",x=>{if(x==="on")lab();else $("shconn").textContent=x==="busy"?"[Room code busy · retrying]":"[Reconnecting…]"});
     r.on("scores",takeB);
+    if(JUDGE)r.on("qinfo",d=>{if(!d||typeof d!=="object")return;QI=d;if(B.ph==="play"&&isQuiz(B.events[B.i]))renderShow()});
     r.onPeers(list=>{const arr=Array.isArray(list)?list:Object.values(list||{});k=0;const j=new Set();for(const p of arr){const s=p&&(p.presence||p.state||p);if(s&&s.role==="player"&&Number.isInteger(s.team))j.add(s.team);if(s&&s.B){k++;takeB(s.B)}}joined=j;renderJoined();lab()});
     try{r.presence({role:"board",B})}catch(x){}
   }).catch(()=>{$("shconn").textContent="[Offline · this screen only]"});
