@@ -277,6 +277,7 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
 .qrs figcaption{font:500 clamp(16px,1.5vw,24px)/1.2 "Space Grotesk",sans-serif;color:var(--dsp);word-break:break-word}
 #show.judge .qrs{grid-template-columns:minmax(0,1fr)}
 .qr{background:#fff;padding:20px;border:1px solid var(--bd);border-radius:16px;width:fit-content;justify-self:center;min-width:120px;min-height:120px;display:grid;place-items:center}
+#jqr img,#jqr canvas{width:180px!important;height:auto!important}
 .qr img,.qr canvas{display:block;width:min(34vw,420px)!important;height:auto!important}
 .joinurl{font:400 clamp(16px,1.8vw,28px)/1.3 "Space Mono",monospace;color:var(--dsp);word-break:break-all;margin:24px 0 0}
 #show.judge .qr img,#show.judge .qr canvas{width:180px!important}
@@ -327,7 +328,7 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
       <div class="row" style="align-items:center"><button class="btn pri" id="wsave">Save Wi-Fi</button><button class="btn" id="wclear">Remove</button><span class="lab" id="wmsg"></span></div>
     </div>
   </div>
-  <div class="join" style="margin-top:32px"><div><p class="lab">Judge's phone · keys</p><p style="margin:4px 0 0">Open this page with <b style="font-family:'Space Mono'">#judge</b> on the end of the link to run the show from a phone. The TV follows along. On the laptop, Space or → presses the red button and M opens this menu.</p></div></div>
+  <div class="join" style="margin-top:32px;align-items:center"><div style="flex:1 1 320px"><p class="lab">Judge's phone</p><p style="margin:4px 0 0">Scan this code with the judge's phone to run the show from it. The TV follows along.</p><p class="joinurl" id="jlink" style="font-size:16px;margin-top:12px"></p><p class="lab" style="margin-top:16px">On the laptop: Space or → presses the red button · M opens this menu</p></div><div id="jqr" class="qr" style="padding:12px"></div></div>
 </section>
 </div>
 
@@ -634,6 +635,7 @@ const TSECS={"Blindfolded cotton balls":90,"Bauble shake":0};
 const KO=new Set(["Sticky hand snowflake steal"]);
 const DEF_EVENTS=[["Music intro quiz","team",1],["Blindfolded cotton balls","solo",1],["Sticky hand snowflake steal","team",1],["Hip swing ball-in-cup","solo",1],["Candle relay","team",1],["Pick up the snowflake","solo",1],["Bauble shake","solo",1],["Blow football","team",2]].map(([n,k,x])=>({n,k,x,ko:KO.has(n),t:n in TSECS?TSECS[n]:60,r:RULES[n]||[]}));
 const PHS=["teams","intro","join","play","bracket","pick","board","final"];
+const judgeURL=()=>INCLAUDE?"https://claude.ai/artifact/XeEKQWewtJtWdgsG5DAmK2#judge":`${location.origin}${location.pathname}?room=${roomCode()}#judge`;
 const joinURL=()=>INCLAUDE?"https://claude.ai/artifact/XeEKQWewtJtWdgsG5DAmK2#buzz":`${location.origin}${location.pathname}?room=${roomCode()}#buzz`;
 let joined=new Set();
 let B=null,broom=null,prevLead,editing=false,beeped=true;
@@ -793,13 +795,14 @@ function act(a,ds){
 function showResume(won){renderShow();if(won&&isQuiz(B.events[B.i])&&(B.ph==="play"||B.ph==="intro"))act("pick")}
 function bootShow(judge,won){
   if(!JUDGE)setTimeout(ensureSpotify,0);
+  if(JUDGE&&!INCLAUDE&&!roomCode()){$("show").hidden=false;$("show").classList.add("judge");$("stage").innerHTML=`<p class="lab">Judge's phone</p><h1 class="big">Enter the room code from the TV</h1><form id="jform" style="margin-top:32px;max-width:420px"><input id="jcode" autocomplete="off" autocapitalize="characters" maxlength="8" style="font:400 40px/1.2 'Space Mono',monospace;color:var(--dsp);text-transform:uppercase;letter-spacing:.1em"><div class="acts"><button class="btn pri xl">Connect</button></div></form><p class="lab" style="margin-top:16px">It's on the TV's join screen, or under Menu → Judge's phone.</p>`;$("shconn").textContent="";$("jform").addEventListener("submit",e=>{e.preventDefault();const c=$("jcode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(c)location.href=`${location.pathname}?room=${c}#judge`});return}
   if(judge)$("show").classList.add("judge");
   let d=null;try{d=JSON.parse(localStorage.getItem(SKEY)||"null")}catch(x){}
   B=(d&&cleanB(d))||defB();
   renderShow();renderMenuForm();
   $("stage").addEventListener("click",ev=>{const b=ev.target.closest("[data-act]");if(b&&!b.disabled)act(b.dataset.act,b.dataset)});
   $("stage").addEventListener("change",ev=>{const i=ev.target.closest("input[data-tn]");if(!i)return;const t=+i.dataset.tn;B.teams[t]=i.value.trim()||B.teams[t];pushB(true)});
-  $("shmenu").addEventListener("click",()=>{const o=$("menu").hidden;$("menu").hidden=!o;$("shmenu").setAttribute("aria-expanded",o);$("shmenu").textContent=o?"Close menu":"Menu";if(o){renderMenuForm();$("menu").scrollIntoView({behavior:"smooth"})}});
+  $("shmenu").addEventListener("click",()=>{const o=$("menu").hidden;$("menu").hidden=!o;$("shmenu").setAttribute("aria-expanded",o);$("shmenu").textContent=o?"Close menu":"Menu";if(o){renderMenuForm();$("jlink").textContent=judgeURL().replace(/^https?:\/\//,"");const q=$("jqr");q.innerHTML="";if(!JUDGE)drawQR(q,judgeURL(),360);else q.hidden=true;$("menu").scrollIntoView({behavior:"smooth"})}});
   $("mjump").addEventListener("click",ev=>{const b=ev.target.closest("[data-j]");if(!b)return;const j=b.dataset.j;if(j==="-1")setPh("teams");else if(j==="f")setPh("final",{champ:-1});else setPh("intro",{i:+j,last:[]})});
   $("msave").addEventListener("click",()=>{
     const old=Object.fromEntries(B.events.map(e=>[e.n,e.r]));
