@@ -252,6 +252,11 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
 .mt tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--red);padding-left:12px}
 .mt tr.pend td{color:var(--dis)}
 .mt tfoot td{font-weight:700;color:var(--dsp);border-bottom:0;border-top:1px solid var(--bv)}
+.qrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;justify-self:center}
+.qrs .qr img,.qrs .qr canvas{width:min(17vw,300px)!important}
+.qrs figure{margin:0;display:grid;gap:10px;justify-items:center;text-align:center}
+.qrs figcaption{font:500 clamp(16px,1.5vw,24px)/1.2 "Space Grotesk",sans-serif;color:var(--dsp);word-break:break-word}
+#show.judge .qrs{grid-template-columns:minmax(0,1fr)}
 .qr{background:#fff;padding:20px;border:1px solid var(--bd);border-radius:16px;width:fit-content;justify-self:center;min-width:120px;min-height:120px;display:grid;place-items:center}
 .qr img,.qr canvas{display:block;width:min(34vw,420px)!important;height:auto!important}
 .joinurl{font:400 clamp(16px,1.8vw,28px)/1.3 "Space Mono",monospace;color:var(--dsp);word-break:break-all;margin:24px 0 0}
@@ -295,6 +300,14 @@ input:focus,textarea:focus{border-color:var(--pri);outline:0}
     <label class="fld"><span class="lab">One event per line, in running order: Name - team or solo. Add knockout for a random draw, x2 for double points.</span><textarea id="mevs" spellcheck="false" style="min-height:280px"></textarea></label>
   </div>
   <div class="row" style="align-items:center"><button class="btn pri" id="msave">Save</button><button class="btn" id="mreset">Start over</button><span class="lab" id="mmsg"></span></div>
+  <div class="set" style="margin-top:32px;border-top:1px solid var(--bd);padding-top:24px">
+    <div><p class="lab">Wi-Fi code for the join screen</p><p style="margin:4px 0 0;color:var(--sec)">Saved on this laptop only. It isn't sent to phones or put in the page's code.</p></div>
+    <div style="display:grid;gap:16px">
+      <label class="fld"><span class="lab">Wi-Fi name</span><input id="wssid" maxlength="64" autocomplete="off" spellcheck="false"></label>
+      <label class="fld"><span class="lab">Password (leave blank if none)</span><input id="wpass" type="password" maxlength="64" autocomplete="off" spellcheck="false"></label>
+      <div class="row" style="align-items:center"><button class="btn pri" id="wsave">Save Wi-Fi</button><button class="btn" id="wclear">Remove</button><span class="lab" id="wmsg"></span></div>
+    </div>
+  </div>
   <div class="join" style="margin-top:32px"><div><p class="lab">Judge's phone · keys</p><p style="margin:4px 0 0">Open this page with <b style="font-family:'Space Mono'">#judge</b> on the end of the link to run the show from a phone. The TV follows along. On the laptop, Space or → presses the red button and M opens this menu.</p></div></div>
 </section>
 </div>
@@ -608,7 +621,8 @@ function renderShow(){
     const acts=editing?`<button class="btn pri" data-act="saver">Save instructions</button><button class="btn" data-act="canr">Cancel</button>`:`${isQuiz(e)?`<button class="btn pri xl" data-act="join">Next: join on your phones →</button>`:koOK(e)?`<button class="btn pri xl" data-act="brk">Make the draw →</button>`:`<button class="btn pri xl" data-act="play">Let's play →</button>`}<button class="btn gh" data-act="editr">Edit instructions</button>${B.i>0?`<button class="btn gh" data-act="board">Scoreboard</button>`:""}`;
     h=`<div class="intro"><div class="enum">${pad(B.i+1)}</div><div><p class="lab">Event ${pad(B.i+1)} of ${pad(n)} · ${kind(e)} · winner gets ${pts(e.x)}</p><h1 class="big">${esc(e.n)}</h1>${body}<div class="acts">${acts}</div></div></div>`;
   }else if(B.ph==="join"){
-    h=`<div class="intro"><div id="qr" class="qr"></div><div><p class="lab">Before the quiz · one phone per team</p><h1 class="big">Grab a phone and join</h1><ol class="rules"><li>Scan the code, or type the link below.</li><li>Pick your team.</li><li>Keep the screen on. That phone is your buzzer.</li></ol>${INCLAUDE?"":`<p class="lab" style="margin-top:24px">Room code</p><p class="champ" style="margin-top:4px">${esc(roomCode())}</p>`}<p class="joinurl">${esc(joinURL().replace(/^https?:\/\//,""))}</p><p class="lab" id="jcount" style="margin-top:16px"></p><div class="acts"><button class="btn pri xl" data-act="quiz">Everyone's in · open the quiz →</button><button class="btn gh" data-act="rules">Back</button></div></div></div>`;
+    const wf=wifi();
+    h=`<div class="intro">${wf?`<div class="qrs"><figure><div id="qrw" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">1 · Wi-Fi</span>${esc(wf.s)}</figcaption></figure><figure><div id="qr" class="qr"></div><figcaption><span class="lab" style="display:block;margin-bottom:6px">2 · The game</span>Join and pick a team</figcaption></figure></div>`:`<div id="qr" class="qr"></div>`}<div><p class="lab">Before the quiz · one phone per team</p><h1 class="big">Grab a phone and join</h1><ol class="rules">${wf?`<li>Scan the Wi-Fi code to get online.</li><li>Scan the game code, or type the link below.</li>`:`<li>Scan the code, or type the link below.</li>`}<li>Pick your team.</li><li>Keep the screen on. That phone is your buzzer.</li></ol>${INCLAUDE?"":`<p class="lab" style="margin-top:24px">Room code</p><p class="champ" style="margin-top:4px;font-size:clamp(44px,5.5vw,96px)">${esc(roomCode())}</p>`}<p class="joinurl">${esc(joinURL().replace(/^https?:\/\//,""))}</p><p class="lab" id="jcount" style="margin-top:16px"></p><div class="acts"><button class="btn pri xl" data-act="quiz">Everyone's in · open the quiz →</button><button class="btn gh" data-act="rules">Back</button></div></div></div>`;
   }else if(B.ph==="play"){
     h=isQuiz(e)?`<p class="lab">Event ${pad(B.i+1)} · in progress</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">The quiz is running on the quiz screen.</p><div class="acts"><button class="btn pri xl" data-act="pick">Quiz done · who won? →</button><button class="btn xl" data-act="quiz">Back to the quiz</button></div>`
     :e.t===0?`<p class="lab">Event ${pad(B.i+1)} · ${kind(e)} · no timer</p><h1 class="big">${esc(e.n)}</h1><p class="mid" style="color:var(--sec)">${esc(e.r[e.r.length-1]||"First to finish wins.")}</p><p class="lab" style="margin-top:32px">Timer</p><div class="row" style="margin-top:8px">${[0,30,60,90,120].map(x=>`<button class="chip" data-act="tlen" data-s="${x}" aria-pressed="${e.t===x}">${x?x+"s":"Off"}</button>`).join("")}</div><div class="acts"><button class="btn pri xl" data-act="pick">Who won? →</button><button class="btn gh" data-act="rules">Rules</button></div>`
@@ -631,10 +645,15 @@ function renderShow(){
     else h=`<p class="lab">Medal ceremony · tie-break</p><h1 class="big">It's a tie on ${pts(top)}</h1><p class="mid" style="color:var(--sec)">Sudden death: the first team to name all nine reindeer wins.</p><div class="picks">${lead.map(t=>`<button class="pk" data-act="champ" data-t="${t}"><span><span class="sw" style="background:${SW[t]}"></span>${esc(B.teams[t])}</span><small>Winner</small></button>`).join("")}</div>`;
   }
   st.innerHTML=h;st.classList.toggle("hot",hot);
-  if(B.ph==="join"){const q=$("qr");try{new QRCode(q,{text:joinURL(),width:420,height:420,colorDark:"#5E0A0E",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M})}catch(x){q.innerHTML='<p class="lab">[Use the link]</p>'}renderJoined()}
+  if(B.ph==="join"){const wf=wifi();drawQR($("qr"),joinURL(),420);if(wf)drawQR($("qrw"),wifiText(wf),420);renderJoined()}
   if(B.ph==="play"&&!isQuiz(e)&&e.t)updTimer();
   if(B.ph==="board"){const tot=totalsB(),lead=tot.some(Boolean)?tot.indexOf(Math.max(...tot)):null;if(prevLead!==undefined&&lead!=null&&lead!==prevLead){st.classList.add("hot");setTimeout(()=>{if(B.ph==="board")st.classList.remove("hot")},1600)}prevLead=lead}
 }
+const WKEY="tinsel-wifi";
+const wifi=()=>{try{const w=JSON.parse(localStorage.getItem(WKEY)||"null");return w&&w.s?{s:String(w.s),p:String(w.p||"")}:null}catch(e){return null}};
+const wq=v=>v.replace(/([\\;,:"])/g,"\\$1");
+const wifiText=w=>`WIFI:T:${w.p?"WPA":"nopass"};S:${wq(w.s)};${w.p?`P:${wq(w.p)};`:""};`;
+function drawQR(el,text,size){try{new QRCode(el,{text,width:size,height:size,colorDark:"#5E0A0E",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M})}catch(x){el.innerHTML='<p class="lab">[Code unavailable]</p>'}}
 function renderJoined(){const el=$("jcount");if(!el)return;const t=[...joined].filter(i=>i>=0&&i<B.teams.length);el.textContent=t.length?`[${t.length} of ${B.teams.length} teams in · ${t.map(i=>short(B.teams[i])).join(", ")}]`:"[Waiting for phones…]"}
 function updTimer(){
   if(!B||B.ph!=="play"||!B.events[B.i].t)return;const el=$("tnum");if(!el)return;
@@ -695,6 +714,9 @@ function bootShow(judge,won){
     const ev=$("mevs").value.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,24).map(l=>{const m=l.split(/\s+[-–—]\s+/),n=m[0].trim().slice(0,60),rest=m.slice(1).join(" ");return {n,k:/solo|1 player|one player/i.test(rest)?"solo":"team",x:/x2|×2|double/i.test(rest)?2:1,ko:/knockout|draw/i.test(rest),t:(B.events.find(o=>o.n===n)||{}).t||TSECS[n]||60,r:old[n]||[...(RULES[n]||[])]}});
     if(!ev.length){$("mmsg").textContent="[Error: add an event]";return}
     B.events=ev;B.i=Math.min(B.i,ev.length-1);B.teams=B.teams.map((nm,t)=>$("mn"+t).value.trim()||nm);syncQuizTeams();pushB();renderMenuForm();$("mmsg").textContent=`[Saved · ${ev.length} events]`});
+  {const w=wifi();if(w){$("wssid").value=w.s;$("wpass").value=w.p}}
+  $("wsave").addEventListener("click",()=>{const sd=$("wssid").value.trim();if(!sd){$("wmsg").textContent="[Add the Wi-Fi name]";return}try{localStorage.setItem(WKEY,JSON.stringify({s:sd,p:$("wpass").value}))}catch(e){}$("wmsg").textContent="[Saved · shows on the join screen]";if(B.ph==="join")renderShow()});
+  $("wclear").addEventListener("click",()=>{try{localStorage.removeItem(WKEY)}catch(e){}$("wssid").value="";$("wpass").value="";$("wmsg").textContent="[Removed]";if(B.ph==="join")renderShow()});
   $("mreset").addEventListener("click",()=>{const b=$("mreset");if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Click again to start over";setTimeout(()=>{b.dataset.s="";b.textContent="Start over"},3000);return}
     b.dataset.s="";b.textContent="Start over";B.res={};setPh("teams",{i:0,pk:[],last:[],tEnd:0,champ:-1});$("mmsg").textContent="[All results cleared]"});
   document.addEventListener("keydown",e=>{if($("show").hidden||e.target.closest("input,textarea,summary,button,a"))return;if(e.key==="m"||e.key==="M")$("shmenu").click();else if(e.key===" "||e.key==="ArrowRight"||e.key==="PageDown"){const b=$("stage").querySelector(".btn.pri:not(:disabled)");if(b){e.preventDefault();b.click()}}});
